@@ -1,7 +1,6 @@
 package com.flotasegura.entities;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.flotasegura.entities.enums.Rol;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -27,8 +26,8 @@ public class Usuario {
     @Column(name = "password", nullable = false)
     private String password;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "rol", nullable = false, length = 20)
+    @ManyToOne
+    @JoinColumn(name = "id_rol", nullable = false)
     private Rol rol;
 
     @Column(name = "activo")
