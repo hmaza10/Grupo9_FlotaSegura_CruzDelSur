@@ -49,4 +49,8 @@ public class AlertaController {
     public AtencionAlerta escalar(@PathVariable Long id, @RequestBody EscalarRequest datos) {
         return atencionService.escalar(id, datos);
     }
+    @GetMapping("/config")
+    public Map<String, Object> config() {
+        return alertaService.configuracion();
+    }
 }

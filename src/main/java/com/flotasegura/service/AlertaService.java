@@ -25,13 +25,16 @@ public class AlertaService {
     private final AlertaRepository alertaRepository;
     private final double velocidadMaxima;
     private final int frenadasMaximas;
+    private final int minutosEscalamiento;
 
     public AlertaService(AlertaRepository alertaRepository,
                          @Value("${flotasegura.alerta.velocidad-maxima}") double velocidadMaxima,
-                         @Value("${flotasegura.alerta.frenadas-maximas:3}") int frenadasMaximas) {
+                         @Value("${flotasegura.alerta.frenadas-maximas:3}") int frenadasMaximas,
+                         @Value("${flotasegura.alerta.minutos-escalamiento}") int minutosEscalamiento) {
         this.alertaRepository = alertaRepository;
         this.velocidadMaxima = velocidadMaxima;
         this.frenadasMaximas = frenadasMaximas;
+        this.minutosEscalamiento = minutosEscalamiento;
     }
 
     @Transactional
@@ -66,9 +69,18 @@ public class AlertaService {
     public Map<String, Long> resumen() {
         Map<String, Long> resumen = new LinkedHashMap<>();
         resumen.put("pendientes", alertaRepository.countByEstado(EstadoAlerta.PENDIENTE));
+        resumen.put("enEspera", alertaRepository.countByEstado(EstadoAlerta.EN_ESPERA));
         resumen.put("atendidas", alertaRepository.countByEstado(EstadoAlerta.ATENDIDA));
         resumen.put("escaladas", alertaRepository.countByEstado(EstadoAlerta.ESCALADA));
         return resumen;
+    }
+
+    public Map<String, Object> configuracion() {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("velocidadMaxima", velocidadMaxima);
+        config.put("frenadasMaximas", frenadasMaximas);
+        config.put("minutosEscalamiento", minutosEscalamiento);
+        return config;
     }
 
     private void crearAlerta(Lectura lectura, TipoAlerta tipo, Double valor, Double limite, List<Alerta> generadas) {
@@ -90,7 +102,8 @@ public class AlertaService {
         try {
             return EstadoAlerta.valueOf(texto.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw ApiException.validacion(Map.of("estado", "Estado inválido. Use PENDIENTE, ATENDIDA o ESCALADA"));
+            throw ApiException.validacion(Map.of("estado",
+                    "Estado inválido. Use PENDIENTE, EN_ESPERA, ATENDIDA o ESCALADA"));
         }
     }
 }

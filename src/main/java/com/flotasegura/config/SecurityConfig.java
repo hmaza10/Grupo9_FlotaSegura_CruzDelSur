@@ -38,7 +38,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/buses/**", "/api/conductores/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/buses/**", "/api/conductores/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/atenciones").hasRole("OPERADOR")
-                        .requestMatchers(HttpMethod.PATCH, "/api/alertas/**").hasAnyRole("OPERADOR", "SUPERVISOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/atenciones/**").hasRole("OPERADOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/alertas/**").hasAnyRole("OPERADOR")
                         .anyRequest().authenticated()).httpBasic(Customizer.withDefaults()).build();
     }
 

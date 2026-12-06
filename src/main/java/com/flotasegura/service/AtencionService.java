@@ -16,10 +16,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -42,16 +45,21 @@ public class AtencionService {
     }
 
     public Page<AtencionAlerta> listarPaginado(int page, int size, String resultado) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50)));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50)),
+                Sort.by("fechaAtencion").descending());
         if (resultado != null && !resultado.isBlank()) {
-            return atencionRepository.findByResultado(parsearResultado(resultado), pageable);
+            return atencionRepository.findByResultadoOrderByFechaAtencionDesc(parsearResultado(resultado), pageable);
         }
-        return atencionRepository.findAllByOrderByFechaAtencionDesc(pageable);
+        return atencionRepository.findAll(pageable);
     }
 
     public AtencionAlerta obtenerPorAlerta(Long idAlerta) {
         return atencionRepository.findByAlerta_IdAlerta(idAlerta)
                 .orElseThrow(() -> ApiException.noEncontrado("La alerta aun no tiene una atencion registrada"));
+    }
+
+    public List<Usuario> listarSupervisores() {
+        return usuarioRepository.findByRol_NombreAndActivoTrue("SUPERVISOR");
     }
 
     @Transactional
@@ -60,7 +68,8 @@ public class AtencionService {
 
         Alerta alerta = alertaRepository.findById(datos.getIdAlerta())
                 .orElseThrow(() -> ApiException.noEncontrado("La alerta no existe"));
-        if (alerta.getEstado() != EstadoAlerta.PENDIENTE || atencionRepository.existsByAlerta_IdAlerta(alerta.getIdAlerta())) {
+        if (alerta.getEstado() != EstadoAlerta.PENDIENTE
+                || atencionRepository.existsByAlerta_IdAlerta(alerta.getIdAlerta())) {
             throw ApiException.conflicto("La alerta ya fue atendida");
         }
         Usuario operador = usuarioRepository.findByEmail(emailOperador)
@@ -71,8 +80,28 @@ public class AtencionService {
         atencion.setOperador(operador);
         atencion.setResultado(datos.getResultado());
         atencion.setComentario(datos.getComentario().trim());
-        atencion.setConductorContactado(Boolean.TRUE.equals(datos.getConductorContactado()));
+        atencion.setConductorContactado(false);
 
+        alerta.setEstado(datos.getResultado() == ResultadoAtencion.ALERTA_REAL
+                ? EstadoAlerta.EN_ESPERA
+                : EstadoAlerta.ATENDIDA);
+        alertaRepository.save(alerta);
+        return atencionRepository.save(atencion);
+    }
+
+    @Transactional
+    public AtencionAlerta confirmarRespuesta(Long idAlerta) {
+        Alerta alerta = alertaRepository.findById(idAlerta)
+                .orElseThrow(() -> ApiException.noEncontrado("La alerta no existe"));
+        AtencionAlerta atencion = atencionRepository.findByAlerta_IdAlerta(idAlerta)
+                .orElseThrow(() -> ApiException.conflicto("La alerta aun no fue atendida por el centro de control"));
+
+        if (alerta.getEstado() != EstadoAlerta.EN_ESPERA) {
+            throw ApiException.conflicto("La alerta no esta esperando la respuesta del conductor");
+        }
+
+        atencion.setConductorContactado(true);
+        atencion.setFechaRespuesta(LocalDateTime.now(LIMA));
         alerta.setEstado(EstadoAlerta.ATENDIDA);
         alertaRepository.save(alerta);
         return atencionRepository.save(atencion);
@@ -91,8 +120,8 @@ public class AtencionService {
         if (alerta.getEstado() == EstadoAlerta.ESCALADA) {
             throw ApiException.conflicto("La alerta ya fue escalada");
         }
-        if (atencion.getResultado() != ResultadoAtencion.ALERTA_REAL) {
-            throw ApiException.conflicto("Solo se escalan las alertas confirmadas como reales");
+        if (alerta.getEstado() != EstadoAlerta.EN_ESPERA) {
+            throw ApiException.conflicto("Solo se escalan las alertas que esperan la respuesta del conductor");
         }
         if (LocalDateTime.now(LIMA).isBefore(atencion.getFechaAtencion().plusMinutes(minutosEscalamiento))) {
             throw ApiException.conflicto("Aun no pasan " + minutosEscalamiento
@@ -100,7 +129,8 @@ public class AtencionService {
         }
 
         Usuario supervisor = usuarioRepository.findById(datos.getIdSupervisor()).orElse(null);
-        if (supervisor == null || !Boolean.TRUE.equals(supervisor.getActivo()) || !"SUPERVISOR".equals(supervisor.getRol().getNombre())) {
+        if (supervisor == null || !Boolean.TRUE.equals(supervisor.getActivo())
+                || !"SUPERVISOR".equals(supervisor.getRol().getNombre())) {
             throw invalido("idSupervisor", "El supervisor no existe o esta inactivo");
         }
 
@@ -128,7 +158,7 @@ public class AtencionService {
 
     private ResultadoAtencion parsearResultado(String texto) {
         try {
-            return ResultadoAtencion.valueOf(texto.trim().toUpperCase());
+            return ResultadoAtencion.valueOf(texto.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw invalido("resultado", "Resultado inválido. Use ALERTA_REAL o FALSA_ALARMA");
         }

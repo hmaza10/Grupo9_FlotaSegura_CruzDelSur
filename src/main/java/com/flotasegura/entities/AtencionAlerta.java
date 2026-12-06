@@ -43,6 +43,9 @@ public class AtencionAlerta {
     @Column(name = "fecha_escalamiento")
     private LocalDateTime fechaEscalamiento;
 
+    @Column(name = "fecha_respuesta")
+    private LocalDateTime fechaRespuesta;
+
     @PrePersist
     private void registrarAtencion() {
         fechaAtencion = LocalDateTime.now();

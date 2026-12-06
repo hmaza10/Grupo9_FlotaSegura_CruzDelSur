@@ -15,7 +15,7 @@ public interface AtencionAlertaRepository extends JpaRepository<AtencionAlerta, 
 
     Page<AtencionAlerta> findAllByOrderByFechaAtencionDesc(Pageable pageable);
 
-    Page<AtencionAlerta> findByResultado(ResultadoAtencion resultado, Pageable pageable);
+    Page<AtencionAlerta> findByResultadoOrderByFechaAtencionDesc(ResultadoAtencion resultado, Pageable pageable);
 
     Page<AtencionAlerta> findByOperador_IdUsuario(Integer idUsuario, Pageable pageable);
 }
