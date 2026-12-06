@@ -46,6 +46,12 @@ public class AtencionAlerta {
     @Column(name = "fecha_respuesta")
     private LocalDateTime fechaRespuesta;
 
+    @Column(name = "comentario_supervisor", length = 500)
+    private String comentarioSupervisor;
+
+    @Column(name = "fecha_resolucion")
+    private LocalDateTime fechaResolucion;
+
     @PrePersist
     private void registrarAtencion() {
         fechaAtencion = LocalDateTime.now();

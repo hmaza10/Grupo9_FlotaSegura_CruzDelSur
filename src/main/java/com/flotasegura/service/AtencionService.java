@@ -2,6 +2,7 @@ package com.flotasegura.service;
 
 import com.flotasegura.dto.AtencionRequest;
 import com.flotasegura.dto.EscalarRequest;
+import com.flotasegura.dto.ResolverRequest;
 import com.flotasegura.entities.Alerta;
 import com.flotasegura.entities.AtencionAlerta;
 import com.flotasegura.entities.Usuario;
@@ -19,8 +20,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -89,6 +92,25 @@ public class AtencionService {
         return atencionRepository.save(atencion);
     }
 
+    public Page<AtencionAlerta> listarEscaladas(String emailSupervisor, String estado, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50)));
+        if (estado != null && !estado.isBlank()) {
+            return atencionRepository.findBySupervisorEscalado_EmailAndAlerta_EstadoOrderByFechaEscalamientoDesc(
+                    emailSupervisor, parsearEstadoCaso(estado), pageable);
+        }
+        return atencionRepository.findBySupervisorEscalado_EmailOrderByFechaEscalamientoDesc(emailSupervisor, pageable);
+    }
+
+    public Map<String, Long> resumenEscaladas(String emailSupervisor) {
+        LocalDateTime inicioDelDia = LocalDate.now(LIMA).atStartOfDay();
+        Map<String, Long> resumen = new LinkedHashMap<>();
+        resumen.put("porResolver", atencionRepository
+                .countBySupervisorEscalado_EmailAndAlerta_Estado(emailSupervisor, EstadoAlerta.ESCALADA));
+        resumen.put("hoy", atencionRepository
+                .countBySupervisorEscalado_EmailAndFechaEscalamientoGreaterThanEqual(emailSupervisor, inicioDelDia));
+        return resumen;
+    }
+
     @Transactional
     public AtencionAlerta confirmarRespuesta(Long idAlerta) {
         Alerta alerta = alertaRepository.findById(idAlerta)
@@ -139,6 +161,47 @@ public class AtencionService {
         alerta.setEstado(EstadoAlerta.ESCALADA);
         alertaRepository.save(alerta);
         return atencionRepository.save(atencion);
+    }
+
+    @Transactional
+    public AtencionAlerta resolver(Long idAlerta, ResolverRequest datos, String emailSupervisor) {
+        if (datos.getComentario() == null || datos.getComentario().isBlank()) {
+            throw invalido("comentario", "Debes indicar que accion tomaste");
+        }
+        if (datos.getComentario().trim().length() > 500) {
+            throw invalido("comentario", "El comentario no puede superar los 500 caracteres");
+        }
+
+        Alerta alerta = alertaRepository.findById(idAlerta)
+                .orElseThrow(() -> ApiException.noEncontrado("La alerta no existe"));
+        AtencionAlerta atencion = atencionRepository.findByAlerta_IdAlerta(idAlerta)
+                .orElseThrow(() -> ApiException.conflicto("La alerta aun no fue atendida por el centro de control"));
+
+        if (alerta.getEstado() != EstadoAlerta.ESCALADA) {
+            throw ApiException.conflicto("Solo se resuelven las alertas escaladas que siguen abiertas");
+        }
+        if (atencion.getSupervisorEscalado() == null
+                || !atencion.getSupervisorEscalado().getEmail().equals(emailSupervisor)) {
+            throw ApiException.conflicto("Esta alerta fue escalada a otro supervisor");
+        }
+
+        atencion.setComentarioSupervisor(datos.getComentario().trim());
+        atencion.setFechaResolucion(LocalDateTime.now(LIMA));
+        alerta.setEstado(EstadoAlerta.RESUELTA);
+        alertaRepository.save(alerta);
+        return atencionRepository.save(atencion);
+    }
+
+    private EstadoAlerta parsearEstadoCaso(String texto) {
+        try {
+            EstadoAlerta estado = EstadoAlerta.valueOf(texto.trim().toUpperCase(Locale.ROOT));
+            if (estado == EstadoAlerta.ESCALADA || estado == EstadoAlerta.RESUELTA) {
+                return estado;
+            }
+        } catch (IllegalArgumentException e) {
+            // se informa abajo
+        }
+        throw invalido("estado", "Estado inválido. Use ESCALADA o RESUELTA");
     }
 
     private void validar(AtencionRequest d) {

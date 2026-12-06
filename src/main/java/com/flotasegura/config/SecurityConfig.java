@@ -30,6 +30,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/lecturas").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/atenciones/escaladas/**", "/api/atenciones/escaladas")
+                        .hasRole("SUPERVISOR")
                         .requestMatchers("/api/usuarios/**", "/api/roles/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/buses/**", "/api/conductores/**", "/api/lecturas/**",
                                 "/api/alertas/**", "/api/atenciones/**").authenticated()
@@ -38,6 +40,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/buses/**", "/api/conductores/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/buses/**", "/api/conductores/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST, "/api/atenciones").hasRole("OPERADOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/atenciones/*/resolucion").hasRole("SUPERVISOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/atenciones/**").hasRole("OPERADOR")
                         .requestMatchers(HttpMethod.PATCH, "/api/alertas/**").hasAnyRole("OPERADOR")
                         .anyRequest().authenticated()).httpBasic(Customizer.withDefaults()).build();

@@ -4,5 +4,6 @@ public enum EstadoAlerta {
     PENDIENTE,
     EN_ESPERA,
     ATENDIDA,
-    ESCALADA
+    ESCALADA,
+    RESUELTA
 }

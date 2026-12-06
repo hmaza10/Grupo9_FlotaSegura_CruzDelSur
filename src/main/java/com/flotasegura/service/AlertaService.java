@@ -71,7 +71,8 @@ public class AlertaService {
         resumen.put("pendientes", alertaRepository.countByEstado(EstadoAlerta.PENDIENTE));
         resumen.put("enEspera", alertaRepository.countByEstado(EstadoAlerta.EN_ESPERA));
         resumen.put("atendidas", alertaRepository.countByEstado(EstadoAlerta.ATENDIDA));
-        resumen.put("escaladas", alertaRepository.countByEstado(EstadoAlerta.ESCALADA));
+        resumen.put("escaladas", alertaRepository.countByEstado(EstadoAlerta.ESCALADA)
+                + alertaRepository.countByEstado(EstadoAlerta.RESUELTA));
         return resumen;
     }
 
@@ -103,7 +104,7 @@ public class AlertaService {
             return EstadoAlerta.valueOf(texto.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw ApiException.validacion(Map.of("estado",
-                    "Estado inválido. Use PENDIENTE, EN_ESPERA, ATENDIDA o ESCALADA"));
+                    "Estado inválido. Use PENDIENTE, EN_ESPERA, ATENDIDA, ESCALADA o RESUELTA"));
         }
     }
 }
