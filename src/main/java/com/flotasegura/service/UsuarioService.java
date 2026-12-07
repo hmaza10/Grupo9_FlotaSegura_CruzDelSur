@@ -61,10 +61,16 @@ public class UsuarioService {
     }
 
     @Transactional
-    public Usuario actualizar(Integer id, Usuario datos) {
+    public Usuario actualizar(Integer id, Usuario datos, String emailActual) {
         validar(datos, id);
         Rol rol = buscarRol(datos);
         Usuario usuario = obtener(id);
+
+        boolean esElMismo = usuario.getEmail().equalsIgnoreCase(emailActual);
+        if (esElMismo && !usuario.getRol().getIdRol().equals(rol.getIdRol())) {
+            throw invalido("rol", "No puedes cambiar tu propio rol");
+        }
+
         usuario.setNombres(datos.getNombres().trim());
         usuario.setApellidos(datos.getApellidos().trim());
         usuario.setEmail(datos.getEmail().trim().toLowerCase());
@@ -77,8 +83,11 @@ public class UsuarioService {
     }
 
     @Transactional
-    public Usuario desactivar(Integer id) {
+    public Usuario desactivar(Integer id, String emailActual) {
         Usuario usuario = obtener(id);
+        if (usuario.getEmail().equalsIgnoreCase(emailActual)) {
+            throw ApiException.conflicto("No puedes desactivar tu propia cuenta");
+        }
         usuario.setActivo(false);
         return usuarioRepository.save(usuario);
     }

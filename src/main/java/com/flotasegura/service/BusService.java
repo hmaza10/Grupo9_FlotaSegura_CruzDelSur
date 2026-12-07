@@ -78,7 +78,7 @@ public class BusService {
         bus.setMarca(bus.getMarca().trim());
         bus.setModelo(bus.getModelo().trim());
         bus.setConductor(conductor);
-        bus.setEstado(EstadoBus.ACTIVO);
+        bus.setEstado(conductor != null ? EstadoBus.ACTIVO : EstadoBus.INACTIVO);
         return busRepository.save(bus);
     }
 
@@ -92,6 +92,9 @@ public class BusService {
         bus.setModelo(datos.getModelo().trim());
         bus.setNumeroAsientos(datos.getNumeroAsientos());
         bus.setConductor(conductor);
+        if (conductor == null && bus.getEstado() == EstadoBus.ACTIVO) {
+            bus.setEstado(EstadoBus.INACTIVO);
+        }
         return busRepository.save(bus);
     }
 
@@ -101,6 +104,9 @@ public class BusService {
         EstadoBus nuevo = parsearEstado(estadoNuevo);
         if (nuevo == bus.getEstado()) {
             throw ApiException.conflicto("El bus ya esta " + nuevo);
+        }
+        if (nuevo == EstadoBus.ACTIVO && bus.getConductor() == null) {
+            throw ApiException.conflicto("Asigna un conductor al bus antes de activarlo");
         }
         bus.setEstado(nuevo);
         return busRepository.save(bus);

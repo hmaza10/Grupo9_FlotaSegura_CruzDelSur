@@ -3,6 +3,7 @@ package com.flotasegura.controller;
 import com.flotasegura.entities.Usuario;
 import com.flotasegura.service.UsuarioService;
 import org.springframework.data.domain.Page;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,13 +34,13 @@ public class UsuarioController {
     }
 
     @PutMapping("/{id}")
-    public Usuario actualizar(@PathVariable Integer id, @RequestBody Usuario usuario) {
-        return usuarioService.actualizar(id, usuario);
+    public Usuario actualizar(Authentication auth, @PathVariable Integer id, @RequestBody Usuario usuario) {
+        return usuarioService.actualizar(id, usuario, auth.getName());
     }
 
     @DeleteMapping("/{id}")
-    public Usuario eliminar(@PathVariable Integer id) {
-        return usuarioService.desactivar(id);
+    public Usuario eliminar(Authentication auth, @PathVariable Integer id) {
+        return usuarioService.desactivar(id, auth.getName());
     }
 
     @PatchMapping("/{id}/activar")
